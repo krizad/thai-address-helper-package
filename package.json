@@ -32,7 +32,9 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "prepare": "husky"
+    "prepare": "husky",
+    "demo:dev": "npm --prefix demo run dev",
+    "demo:build": "npm run build && npm --prefix demo run build"
   },
   "keywords": [
     "thai",
@@ -61,7 +63,7 @@
   ],
   "author": "KriZad",
   "license": "MIT",
-  "homepage": "https://krizad.github.io/thai-address-helper-demo/",
+  "homepage": "https://krizad.github.io/thai-address-helper-package/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/KriZad/thai-address-helper-package.git"

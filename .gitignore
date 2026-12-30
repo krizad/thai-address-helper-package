@@ -3,3 +3,5 @@ dist/
 .DS_Store
 .env
 coverage/
+demo/node_modules/
+demo/dist/

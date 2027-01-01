@@ -1,185 +1,141 @@
-# Thai Location Kit
+# @krizad/thai-address-helper
 
-แพ็กเกจสำหรับค้นหาและจัดการข้อมูลที่อยู่ประเทศไทย (ตำบล, อำเภอ, จังหวัด, รหัสไปรษณีย์) ที่มีขนาดเล็ก รวดเร็ว และใช้งานง่าย รองรับทั้ง Node.js และ Browser เขียนด้วย TypeScript
+[![npm version](https://img.shields.io/npm/v/@krizad/thai-address-helper.svg)](https://www.npmjs.com/package/@krizad/thai-address-helper)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node >=18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
+[![Live Demo](https://img.shields.io/badge/demo-interactive-2563eb.svg)](https://krizad.github.io/thai-address-helper-package/)
 
-✨ **[ดูตัวอย่างการใช้งาน (Live Demo)](https://krizad.github.io/thai-address-helper-package/)**
+Lightweight, zero-dependency Thai address lookup engine covering all 77 provinces (sub-districts, districts, provinces, and zipcodes). Supports Thai/English search, Thai admin prefixes, multi-token queries, cascading dropdowns, and reverse lookup in Node.js and browsers.
 
-## 🌟 จุดเด่น (Features)
+ไลบรารีค้นหาข้อมูลที่อยู่ไทยครบ 77 จังหวัด แบบ zero-dependency รองรับการค้นหาภาษาไทย-อังกฤษ คำนำหน้า (`ต.`, `อ.`, `จ.`, `แขวง`, `เขต`, `จังหวัด`) การค้นหาหลายคำติดกัน Cascading Dropdown และ Reverse Lookup ใช้งานได้ทั้ง Node.js และ Browser
 
-- **ทำงานแบบ In-memory:** โหลดข้อมูลและค้นหาได้อย่างรวดเร็ว ไม่ต้องต่อ API
-- **รองรับ TypeScript:** มี Type definition ครบถ้วน (`ThaiAddress`)
-- **การค้นหาที่ยืดหยุ่น:** ค้นหาได้ทั้งแบบแยกฟิลด์ หรือค้นหาจากทุกฟิลด์รวมกัน
-- **รองรับการระบุ Level เพื่อคืนค่าเฉพาะเจาะจง:** สามารถระบุได้ว่าจะคืนค่าเฉพาะ จังหวัด, อำเภอ, หรือ ตำบล (ตัดข้อมูลที่ซ้ำซ้อนออกให้อัตโนมัติ)
-- **รองรับระบบ Dropdown (Cascading):** ฟังก์ชันสำหรับดึงข้อมูลเป็นลำดับชั้น (จังหวัด -> อำเภอ -> ตำบล -> รหัสไปรษณีย์) สำหรับทำฟอร์มกรอกที่อยู่ พร้อมฟังก์ชันแบบ Unified ดึงข้อมูลตาม Level
-- **รองรับการค้นหาด้วยภาษาอังกฤษ:** สามารถค้นหาชื่อตำบล อำเภอ จังหวัด ด้วยภาษาอังกฤษได้
+---
 
-## 📦 การติดตั้ง (Installation)
+## Features / ความสามารถหลัก
 
-ติดตั้งผ่าน npm หรือ yarn:
+- **Prefix-Aware & Multi-Token Search** — Automatically strips Thai admin prefixes (`ต.`, `อ.`, `จ.`, `ตำบล`, `อำเภอ`, `จังหวัด`, `แขวง`, `เขต`) and supports multi-token queries such as `'เขตพญาไท 10400'` or `'ต. สุเทพ จ. เชียงใหม่'` (while preserving real names like `จ.ป.ร.`)
+- **In-Memory & Fast** — Compact tuple datasets (~484 KB raw) with pre-computed lowercase indexes, `Map` lookups for zipcodes & districts, and defensive copies
+- **Thai & English Support** — Search and resolve hierarchy using either Thai or English names
+- **Targeted `SearchLevel`** — Return deduplicated `'province'`, `'district'`, `'subDistrict'`, or full `'all'` results
+- **Cascading Dropdown & Reverse Lookup** — Build 3-level address forms or auto-fill from zipcode/sub-district
+- **Bangkok Prefix Formatting** — `formatToDropdownOptions()` formats Bangkok with `แขวง`/`เขต` (no `จ.`) and other provinces with `ต.`/`อ.`/`จ.`
+- **Dual ESM / CJS + Full TypeScript Types** — Zero runtime dependencies, tree-shakeable (`sideEffects: false`)
+
+## Installation / การติดตั้ง
 
 ```bash
+# npm
 npm install @krizad/thai-address-helper
-# หรือ
-yarn add @krizad/thai-address-helper
-# หรือ
+
+# pnpm
 pnpm add @krizad/thai-address-helper
+
+# yarn
+yarn add @krizad/thai-address-helper
 ```
 
-## 🚀 ตัวอย่างการใช้งาน (Usage & Examples)
+## Usage Examples / ตัวอย่างการใช้งาน
 
-### 1. การค้นหาข้อมูลแบบกำหนด Level (Targeted Search)
-
-คุณสามารถค้นหาข้อมูลที่อยู่และระบุ `level` เพื่อให้คืนค่าเฉพาะข้อมูลในระดับที่ต้องการ (เช่น คืนค่าเฉพาะระดับจังหวัด หรือ อำเภอ) ระบบจะกรองข้อมูลที่ซ้ำซ้อนออกให้โดยอัตโนมัติ 
-**หมายเหตุ:** ข้อมูลที่คืนค่าจะรวมถึงข้อมูลในระดับบนที่เกี่ยวข้อง (Top-level) ของสิ่งที่ค้นเจอติดมาด้วย (เช่น ถ้าระบุ level `subDistrict` จะได้ข้อมูล `district` และ `province` ติดมาด้วยเสมอ)
+### 1. Prefix-Aware & Multi-Token Search
 
 ```typescript
-import { searchAllFields, searchByProvince } from '@krizad/thai-address-helper';
+import {
+  searchAllFields,
+  searchBySubDistrict,
+  searchByDistrict,
+  searchByProvince,
+  searchByZipcode,
+} from '@krizad/thai-address-helper';
 
-// คืนค่าที่อยู่ทั้งหมดเต็มรูปแบบ (default)
-const allFields = searchAllFields('บาง'); 
-
-// คืนค่าเฉพาะรายชื่อจังหวัดที่มีคำว่า "บาง"
-const provinceOnly = searchAllFields('บาง', 'province'); 
-/* 
-[
-  { province: 'กรุงเทพมหานคร', provinceEng: 'Bangkok', provinceId: 1 },
-  { province: 'ชลบุรี', provinceEng: 'Chon Buri', provinceId: 20 },
-  ...
-]
-*/
-
-// คืนค่าเฉพาะรายชื่ออำเภอที่อยู่ในจังหวัด "เชียงใหม่"
-const districtOnly = searchByProvince('เชียงใหม่', 'district');
-/*
-[
-  { district: 'เมืองเชียงใหม่', districtEng: 'Mueang Chiang Mai', districtId: ... },
-  ...
-]
-*/
+// Prefix-aware & multi-token queries / รองรับคำนำหน้าและการค้นหาหลายคำติดกัน
+const multi = searchAllFields('เขตพญาไท 10400');
+const spaced = searchAllFields('ต. สุเทพ จ. เชียงใหม่');
+const eng = searchByProvince('Bangkok', 'province'); // [{ province: 'กรุงเทพมหานคร', ... }]
+const dist = searchByDistrict('เขตพญาไท', 'district');
+const sub = searchBySubDistrict('ต.ช้างเผือก', 'subDistrict');
+const zip = searchByZipcode('502'); // partial zipcode match
 ```
 
-### 2. การสร้างแบบฟอร์มที่อยู่ด้วย Unified Dropdown (Cascading)
-
-ฟังก์ชัน `getDropdownList` ช่วยให้การสร้าง Dropdown List เป็นเรื่องง่าย โดยคืนค่าเป็น array ของ String `string[]` ทันที
+### 2. Cascading Dropdown (`Province → District → Sub-district → Zipcode`)
 
 ```typescript
-import { getDropdownList, getZipcodeByHierarchy } from '@krizad/thai-address-helper';
+import {
+  getDropdownList,
+  getUniqueProvinces,
+  getDistrictsByProvince,
+  getSubDistrictsByDistrict,
+  getZipcodeByHierarchy,
+} from '@krizad/thai-address-helper';
 
-// สเต็ปที่ 1: ดึงรายชื่อจังหวัดทั้งหมด เพื่อนำไปสร้าง Dropdown จังหวัด
-const provinces = getDropdownList('province'); 
-// ['กระบี่', 'กรุงเทพมหานคร', 'กาญจนบุรี', ...]
+const provinces = getUniqueProvinces(); // 77 provinces, sorted in Thai order
+const districts = getDistrictsByProvince('จ.เชียงใหม่'); // or 'Chiang Mai'
+const subDistricts = getSubDistrictsByDistrict('กรุงเทพมหานคร', 'เขตพญาไท');
+const zipcode = getZipcodeByHierarchy('จ.กรุงเทพมหานคร', 'เขตพญาไท', 'แขวงสามเสนใน'); // '10400'
 
-// สเต็ปที่ 2: เมื่อผู้ใช้เลือกจังหวัด ให้ดึงรายชื่ออำเภอในจังหวัดนั้น
-const districtsInBkk = getDropdownList('district', { province: 'กรุงเทพมหานคร' });
-// ['เขตคลองสาน', 'เขตคลองเตย', 'เขตจตุจักร', ...]
-
-// สเต็ปที่ 3: เมื่อผู้ใช้เลือกอำเภอ ให้ดึงรายชื่อตำบล
-const subDistrictsInChatuchak = getDropdownList('subDistrict', { 
-  province: 'กรุงเทพมหานคร', 
-  district: 'เขตจตุจักร' 
-});
-// ['จตุจักร', 'จอมพล', ...]
-
-// สเต็ปที่ 4: เติมรหัสไปรษณีย์อัตโนมัติเมื่อเลือกครบ
-const zipcode = getZipcodeByHierarchy('กรุงเทพมหานคร', 'เขตจตุจักร', 'จอมพล');
-// '10900'
+// Or use the unified helper
+const districtNames = getDropdownList('district', { province: 'กรุงเทพมหานคร' });
 ```
 
-### 3. การสร้าง Auto-complete Form จากรหัสไปรษณีย์
-
-หากต้องการให้ผู้ใช้กรอก รหัสไปรษณีย์ หรือ ตำบล แล้วฟอร์มเติมอำเภอและจังหวัดให้อัตโนมัติ:
+### 3. Reverse Lookup (`cascadeFromZipcode`, `cascadeFromSubDistrict`)
 
 ```typescript
-import { cascadeFromZipcode, cascadeFromSubDistrict } from '@krizad/thai-address-helper';
+import { cascadeFromZipcode, cascadeFromSubDistrict, getUniqueZipcodes } from '@krizad/thai-address-helper';
 
-// เมื่อกรอก 10400 จะได้รายการที่อยู่เพื่อนำไปเติมอัตโนมัติ
-const addresses = cascadeFromZipcode('10400');
-
-// หรือค้นหาจากตำบล
-const addressesFromSub = cascadeFromSubDistrict('ดินแดง');
+const byZip = cascadeFromZipcode('10400');
+const bySub = cascadeFromSubDistrict('แขวงสามเสนใน'); // also accepts 'Samsen Nai'
+const allZipcodes = getUniqueZipcodes();
 ```
 
-### 4. การเตรียมข้อมูลสำหรับ UI Dropdown
-
-ฟังก์ชัน `formatToDropdownOptions` ช่วยแปลงรูปแบบข้อมูลให้พร้อมใช้งานกับ Component Dropdown ทั่วไป เช่น React-Select โดยสามารถระบุตัวคั่น `separator` ระหว่างข้อมูลได้ (ค่าเริ่มต้นคือ `" "`)
+### 4. Format Dropdown Options (`formatToDropdownOptions`)
 
 ```typescript
 import { searchByZipcode, formatToDropdownOptions } from '@krizad/thai-address-helper';
 
-const rawData = searchByZipcode('10400');
+const bkk = formatToDropdownOptions(searchByZipcode('10400'));
+// label: 'แขวงสามเสนใน เขตพญาไท กรุงเทพมหานคร 10400'
 
-// ตัวอย่างการใช้ตัวคั่นด้วยช่องว่าง (Default)
-const options1 = formatToDropdownOptions(rawData);
-
-// ตัวอย่างการกำหนดตัวคั่นเอง (เช่น ' - ')
-const options2 = formatToDropdownOptions(rawData, ' - ');
-
-console.log(options2);
-/* 
-[
-  {
-    label: "แขวงสามเสนใน - เขตพญาไท - กรุงเทพมหานคร - 10400",
-    value: "สามเสนใน|พญาไท|กรุงเทพมหานคร|10400",
-    raw: { ...ข้อมูลต้นฉบับ }
-  },
-  ...
-]
-*/
+const cnx = formatToDropdownOptions(searchByZipcode('50200'), ' - ');
+// label: 'ต.สุเทพ - อ.เมืองเชียงใหม่ - จ.เชียงใหม่ - 50200'
 ```
 
-> หมายเหตุ: สำหรับกรุงเทพมหานคร `formatToDropdownOptions()` จะใช้คำนำหน้า `แขวง` / `เขต` และไม่ใส่ `จ.` อัตโนมัติ ส่วนจังหวัดอื่นใช้ `ต.` / `อ.` / `จ.` ตามปกติ
+## API Reference
 
-## 📚 API Reference
+| Function / Export | Description (EN / TH) |
+| --- | --- |
+| `searchAllFields(keyword, level?)` | Multi-token & prefix-aware search across all fields / ค้นหาทุกฟิลด์ (รองรับคำนำหน้าและหลายคำ) |
+| `searchBySubDistrict(keyword, level?)` | Search sub-district (TH/EN, strips `ต.`/`ตำบล`/`แขวง`) / ค้นหาตำบล-แขวง |
+| `searchByDistrict(keyword, level?)` | Search district (TH/EN, strips `อ.`/`อำเภอ`/`เขต`) / ค้นหาอำเภอ-เขต |
+| `searchByProvince(keyword, level?)` | Search province (TH/EN, strips `จ.`/`จังหวัด`) / ค้นหาจังหวัด |
+| `searchByZipcode(keyword, level?)` | Partial or exact zipcode search / ค้นหารหัสไปรษณีย์ |
+| `getDropdownList(level, parentLocation?)` | Unified dropdown helper / ดึงรายการ dropdown ตามลำดับชั้น |
+| `getUniqueProvinces(): string[]` | Sorted copy of all 77 provinces / รายชื่อ 77 จังหวัด |
+| `getDistrictsByProvince(province): string[]` | Sorted districts in province (O(1) Map) / รายชื่ออำเภอ-เขตในจังหวัด |
+| `getSubDistrictsByDistrict(province, district): ThaiAddress[]` | Full sub-district rows / รายชื่อตำบล-แขวงในอำเภอ |
+| `getZipcodeByHierarchy(province, district, subDistrict): string \| null` | Resolve zipcode from hierarchy / หารหัสไปรษณีย์จาก 3 ระดับ |
+| `getUniqueZipcodes(): string[]` | Sorted copy of unique zipcodes / รหัสไปรษณีย์ทั้งหมด |
+| `cascadeFromZipcode(zipcode): ThaiAddress[]` | Exact zipcode reverse lookup (O(1) Map) / ค้นหาที่อยู่จากรหัสไปรษณีย์ |
+| `cascadeFromSubDistrict(subDistrict): ThaiAddress[]` | Exact sub-district reverse lookup / ค้นหาที่อยู่จากชื่อตำบล-แขวง |
+| `formatToDropdownOptions(addresses, separator?)` | Format options with Bangkok `แขวง`/`เขต` awareness / แปลงเป็น option สำหรับ UI |
+| `ThaiAddress` / `ProvinceOnly` / `DistrictOnly` / `SubDistrictOnly` / `SearchLevel` / `DropdownOption` | Exported TypeScript types |
 
-### โครงสร้างข้อมูล (Models & Interfaces)
+## Releasing to npm (Trusted Publishing / OIDC)
 
-```typescript
-export interface ThaiAddress {
-  subDistrict: string;    // ชื่อตำบล (ภาษาไทย)
-  district: string;       // ชื่ออำเภอ (ภาษาไทย)
-  province: string;       // ชื่อจังหวัด (ภาษาไทย)
-  zipcode: string;        // รหัสไปรษณีย์
-  subDistrictEng: string; // ชื่อตำบล (ภาษาอังกฤษ)
-  districtEng: string;    // ชื่ออำเภอ (ภาษาอังกฤษ)
-  provinceEng: string;    // ชื่อจังหวัด (ภาษาอังกฤษ)
-  subDistrictId: number;  // รหัสตำบล
-  districtId: number;     // รหัสอำเภอ
-  provinceId: number;     // รหัสจังหวัด
-}
+Create a matching `vX.Y.Z` tag on `main`, then run **Actions → Publish Package → Run workflow** with `release_tag` set to `vX.Y.Z`. No `NPM_TOKEN` is required once [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) is configured:
 
-export type SearchLevel = 'all' | 'province' | 'district' | 'subDistrict';
+- Provider: **GitHub Actions**
+- Organization or user: `krizad`
+- Repository: `thai-address-helper-package`
+- Workflow filename: `publish.yml`
+- Allowed actions: enable **`npm publish`**
 
-export interface DropdownOption {
-  label: string;          // ข้อความสำหรับแสดงใน Dropdown
-  value: string;          // ค่า Value สำหรับอ้างอิง
-  raw: ThaiAddress;       // ข้อมูลที่อยู่ต้นฉบับ
-}
-```
+## KriZad Thai Helpers Suite
 
-### หมวดหมู่การค้นหา (Search Functions)
-*สามารถระบุ parameter ตัวที่สองเป็น `SearchLevel` เพื่อจำกัดข้อมูลที่คืนค่ากลับมาได้*
+| Package | Description | Demo |
+| --- | --- | --- |
+| [`@krizad/thai-id-helper`](https://www.npmjs.com/package/@krizad/thai-id-helper) | Thai National ID & Laser ID validator, formatter, PDPA masker, and metadata extractor | [Live Demo](https://krizad.github.io/thai-id-helper-package/) |
+| [`@krizad/thai-address-helper`](https://www.npmjs.com/package/@krizad/thai-address-helper) | Prefix-aware Thai address search, cascading dropdowns, and zipcode reverse lookup | [Live Demo](https://krizad.github.io/thai-address-helper-package/) |
+| [`@krizad/thai-financial-holiday-helper`](https://www.npmjs.com/package/@krizad/thai-financial-holiday-helper) | BOT Thai financial institution holidays, business-day math, and live feed loader | [Live Demo](https://krizad.github.io/thai-financial-holiday-helper-package/) |
 
-- `searchBySubDistrict(keyword: string, level?: SearchLevel): any[]`
-- `searchByDistrict(keyword: string, level?: SearchLevel): any[]`
-- `searchByProvince(keyword: string, level?: SearchLevel): any[]`
-- `searchByZipcode(keyword: string, level?: SearchLevel): any[]`
-- `searchAllFields(keyword: string, level?: SearchLevel): any[]`
+## License
 
-### หมวดหมู่แบบฟอร์มลำดับชั้น (Cascading / Hierarchy)
-
-- `getDropdownList(level: 'province' | 'district' | 'subDistrict', parentLocation?: { province?: string, district?: string }): string[]`
-- `getUniqueProvinces(): string[]`
-- `getDistrictsByProvince(province: string): string[]`
-- `getSubDistrictsByDistrict(province: string, district: string): ThaiAddress[]`
-- `getZipcodeByHierarchy(province: string, district: string, subDistrict: string): string | null`
-- `getUniqueZipcodes(): string[]`
-- `cascadeFromZipcode(zipcode: string): ThaiAddress[]`
-- `cascadeFromSubDistrict(subDistrict: string): ThaiAddress[]`
-
-### หมวดหมู่จัดรูปแบบ UI (UI Formatting)
-
-- `formatToDropdownOptions(addresses: ThaiAddress[], separator?: string): DropdownOption[]`
-
-## 📄 License
-
-MIT License
+[MIT](LICENSE)

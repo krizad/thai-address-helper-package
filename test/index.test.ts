@@ -354,3 +354,53 @@ describe('formatToDropdownOptions', () => {
     expect(options[0].label).toContain(' จ.เชียงใหม่');
   });
 });
+
+describe('prefix-aware and multi-token search', () => {
+  it('should strip Thai admin prefixes in field-specific searches', () => {
+    expect(searchBySubDistrict('แขวงสามเสนใน').some((a) => a.subDistrict === 'สามเสนใน')).toBe(true);
+    expect(searchBySubDistrict('ต.สุเทพ').some((a) => a.subDistrict === 'สุเทพ')).toBe(true);
+    expect(searchByDistrict('เขตพญาไท').some((a) => a.district === 'พญาไท')).toBe(true);
+    expect(searchByDistrict('อ.เมืองเชียงใหม่').some((a) => a.district === 'เมืองเชียงใหม่')).toBe(true);
+    expect(searchByProvince('จ.เชียงใหม่', 'province')).toEqual(searchByProvince('เชียงใหม่', 'province'));
+    expect(searchByProvince('จังหวัดกรุงเทพมหานคร', 'province')[0].province).toBe('กรุงเทพมหานคร');
+  });
+
+  it('should support multi-token and spaced-prefix queries in searchAllFields', () => {
+    const byDistZip = searchAllFields('พญาไท 10400');
+    expect(byDistZip.length).toBeGreaterThan(0);
+    expect(byDistZip.every((a) => a.zipcode === '10400')).toBe(true);
+
+    const prefixed = searchAllFields('เขตพญาไท กรุงเทพ');
+    expect(prefixed.length).toBeGreaterThan(0);
+    expect(
+      prefixed.every(
+        (a) => a.province === 'กรุงเทพมหานคร' && (a.district.includes('พญาไท') || a.subDistrict.includes('พญาไท')),
+      ),
+    ).toBe(true);
+    expect(prefixed.some((a) => a.district === 'พญาไท')).toBe(true);
+
+    const cnx = searchAllFields('ต.สุเทพ เชียงใหม่');
+    expect(cnx.some((a) => a.subDistrict === 'สุเทพ' && a.province === 'เชียงใหม่')).toBe(true);
+
+    const spaced = searchAllFields('ต. สุเทพ จ. เชียงใหม่');
+    expect(spaced).toEqual(cnx);
+
+    const mixed = searchAllFields('Bangkok 10400');
+    expect(mixed.length).toBeGreaterThan(0);
+    expect(mixed.every((a) => a.provinceEng === 'Bangkok' && a.zipcode === '10400')).toBe(true);
+  });
+
+  it('should preserve sub-district names starting with จ. (จ.ป.ร.) and return [] for bare prefix', () => {
+    expect(searchBySubDistrict('จ.ป.ร.').some((a) => a.subDistrict === 'จ.ป.ร.')).toBe(true);
+    expect(searchAllFields('จ.ป.ร.').some((a) => a.subDistrict === 'จ.ป.ร.')).toBe(true);
+    expect(searchByProvince('จ.')).toEqual([]);
+    expect(searchAllFields('จ.')).toEqual([]);
+  });
+
+  it('should accept admin prefixes in hierarchy and reverse helpers', () => {
+    expect(getDistrictsByProvince('จ.เชียงใหม่')).toEqual(getDistrictsByProvince('เชียงใหม่'));
+    expect(getZipcodeByHierarchy('จ.กรุงเทพมหานคร', 'เขตพญาไท', 'แขวงสามเสนใน')).toBe('10400');
+    expect(getSubDistrictsByDistrict('จ.เชียงใหม่', 'อ.เมืองเชียงใหม่').length).toBeGreaterThan(0);
+    expect(cascadeFromSubDistrict('แขวงสามเสนใน').some((a) => a.subDistrict === 'สามเสนใน')).toBe(true);
+  });
+});

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2027-01-01
+
+### Added
+
+- Prefix-aware search: strips Thai administrative prefixes (`ต.`, `อ.`, `จ.`, `ตำบล`, `อำเภอ`, `จังหวัด`, `แขวง`, `เขต`) in `searchBySubDistrict()`, `searchByDistrict()`, `searchByProvince()`, `getDistrictsByProvince()`, `getSubDistrictsByDistrict()`, `getZipcodeByHierarchy()`, and `cascadeFromSubDistrict()`
+- Multi-token and spaced-prefix search support in `searchAllFields()` (e.g. `'เขตพญาไท 10400'`, `'ต. สุเทพ จ. เชียงใหม่'`, `'Bangkok 10400'`) while preserving real sub-district names starting with `จ.` (`จ.ป.ร.`)
+- Updated demo presets and standardized bilingual EN/TH `README.md`
+- Added ESLint 9 + Prettier configs, `lint`/`format` scripts, CI lint step, and GitHub Actions OIDC publish workflow (`publish.yml`)
+
 ## [1.0.2] - 2027-01-01
 
 ### Changed

@@ -117,6 +117,29 @@ for (const [key, set] of districtsByProvinceSets) {
 
 const clean = (keyword: string): string => keyword.trim().toLowerCase();
 
+const SUB_DISTRICT_PREFIX_RE = /^(?:ตำบล|แขวง|ต\.)\s*/;
+const DISTRICT_PREFIX_RE = /^(?:อำเภอ|เขต|อ\.)\s*/;
+const PROVINCE_PREFIX_RE = /^(?:จังหวัด|จ\.)\s*/;
+const ANY_PREFIX_RE = /^(?:ตำบล|แขวง|ต\.|อำเภอ|เขต|อ\.|จังหวัด|จ\.)\s*/;
+const STANDALONE_PREFIX_SPACE_RE = /(^|\s)(ตำบล|แขวง|ต\.|อำเภอ|เขต|อ\.|จังหวัด|จ\.)\s+/g;
+
+function stripPrefix(value: string, regex: RegExp): string {
+  return value.trim().replace(regex, '').trim();
+}
+
+function tokenizeSearchQuery(keyword: string): Array<{ raw: string; stripped: string }> {
+  const collapsed = keyword.trim().toLowerCase().replace(STANDALONE_PREFIX_SPACE_RE, '$1$2');
+  if (!collapsed) return [];
+  return collapsed
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => ({
+      raw: token,
+      stripped: token.replace(ANY_PREFIX_RE, ''),
+    }))
+    .filter((token) => token.stripped.length > 0);
+}
+
 function formatSearchResult(results: ThaiAddress[], level: SearchLevel): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   if (level === 'province') {
     const map = new Map<number, ProvinceOnly>();
@@ -184,10 +207,17 @@ export function searchBySubDistrict(keyword: string, level: 'province'): Provinc
 export function searchBySubDistrict(keyword: string, level: 'district'): DistrictOnly[];
 export function searchBySubDistrict(keyword: string, level: 'subDistrict'): SubDistrictOnly[];
 export function searchBySubDistrict(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
-  const query = clean(keyword);
-  if (!query) return [];
+  const rawQuery = clean(keyword);
+  if (!rawQuery) return [];
+  const strippedQuery = stripPrefix(rawQuery, SUB_DISTRICT_PREFIX_RE);
+  if (!strippedQuery) return [];
   const results = indexedDb
-    .filter((item) => item.addr.subDistrict.includes(query) || item.subEn.includes(query))
+    .filter(
+      (item) =>
+        item.addr.subDistrict.includes(strippedQuery) ||
+        item.addr.subDistrict.includes(rawQuery) ||
+        item.subEn.includes(strippedQuery),
+    )
     .map((item) => item.addr);
   return formatSearchResult(results, level);
 }
@@ -202,7 +232,7 @@ export function searchByDistrict(keyword: string, level: 'province'): ProvinceOn
 export function searchByDistrict(keyword: string, level: 'district'): DistrictOnly[];
 export function searchByDistrict(keyword: string, level: 'subDistrict'): SubDistrictOnly[];
 export function searchByDistrict(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
-  const query = clean(keyword);
+  const query = stripPrefix(clean(keyword), DISTRICT_PREFIX_RE);
   if (!query) return [];
   const results = indexedDb
     .filter((item) => item.addr.district.includes(query) || item.distEn.includes(query))
@@ -220,7 +250,7 @@ export function searchByProvince(keyword: string, level: 'province'): ProvinceOn
 export function searchByProvince(keyword: string, level: 'district'): DistrictOnly[];
 export function searchByProvince(keyword: string, level: 'subDistrict'): SubDistrictOnly[];
 export function searchByProvince(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
-  const query = clean(keyword);
+  const query = stripPrefix(clean(keyword), PROVINCE_PREFIX_RE);
   if (!query) return [];
   const results = indexedDb
     .filter((item) => item.addr.province.includes(query) || item.provEn.includes(query))
@@ -248,6 +278,7 @@ export function searchByZipcode(keyword: string, level: SearchLevel = 'all'): Th
 
 /**
  * Search addresses across all fields (sub-district, district, province, and zipcode).
+ * Supports Thai administrative prefixes (ต., อ., จ., แขวง, เขต, จังหวัด) and multi-token queries (e.g. "พญาไท 10400").
  * @param keyword - The keyword to search for across all address fields (supports partial match in Thai or English).
  * @param level - The level of detail to return: 'all' (default), 'province', 'district', or 'subDistrict'.
  */
@@ -256,18 +287,24 @@ export function searchAllFields(keyword: string, level: 'province'): ProvinceOnl
 export function searchAllFields(keyword: string, level: 'district'): DistrictOnly[];
 export function searchAllFields(keyword: string, level: 'subDistrict'): SubDistrictOnly[];
 export function searchAllFields(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
-  const query = clean(keyword);
-  if (!query) return [];
+  const tokens = tokenizeSearchQuery(keyword);
+  if (tokens.length === 0) return [];
   const results = indexedDb
-    .filter(
-      (item) =>
-        item.addr.subDistrict.includes(query) ||
-        item.subEn.includes(query) ||
-        item.addr.district.includes(query) ||
-        item.distEn.includes(query) ||
-        item.addr.province.includes(query) ||
-        item.provEn.includes(query) ||
-        item.addr.zipcode.includes(query),
+    .filter((item) =>
+      tokens.every((token) => {
+        const t = token.stripped;
+        const r = token.raw;
+        return (
+          item.addr.subDistrict.includes(t) ||
+          item.addr.subDistrict.includes(r) ||
+          item.subEn.includes(t) ||
+          item.addr.district.includes(t) ||
+          item.distEn.includes(t) ||
+          item.addr.province.includes(t) ||
+          item.provEn.includes(t) ||
+          item.addr.zipcode.includes(t)
+        );
+      }),
     )
     .map((item) => item.addr);
   return formatSearchResult(results, level);
@@ -319,7 +356,8 @@ export function getUniqueProvinces(): string[] {
  * @param province - The province name in Thai or English (case-insensitive English match).
  */
 export function getDistrictsByProvince(province: string): string[] {
-  const cleanProv = province.trim();
+  const cleanProv = stripPrefix(province, PROVINCE_PREFIX_RE);
+  if (!cleanProv) return [];
   const cached =
     districtsByProvinceIndex.get(cleanProv) ??
     districtsByProvinceIndex.get(cleanProv.toLowerCase());
@@ -332,10 +370,11 @@ export function getDistrictsByProvince(province: string): string[] {
  * @param district - The district name in Thai or English (case-insensitive English match).
  */
 export function getSubDistrictsByDistrict(province: string, district: string): ThaiAddress[] {
-  const cleanProv = province.trim();
+  const cleanProv = stripPrefix(province, PROVINCE_PREFIX_RE);
   const cleanProvLower = cleanProv.toLowerCase();
-  const cleanDist = district.trim();
+  const cleanDist = stripPrefix(district, DISTRICT_PREFIX_RE);
   const cleanDistLower = cleanDist.toLowerCase();
+  if (!cleanProv || !cleanDist) return [];
   return indexedDb
     .filter(
       (item) =>
@@ -353,18 +392,20 @@ export function getSubDistrictsByDistrict(province: string, district: string): T
  * @returns The matching zipcode, or null if no match is found.
  */
 export function getZipcodeByHierarchy(province: string, district: string, subDistrict: string): string | null {
-  const cleanProv = province.trim();
+  const cleanProv = stripPrefix(province, PROVINCE_PREFIX_RE);
   const cleanProvLower = cleanProv.toLowerCase();
-  const cleanDist = district.trim();
+  const cleanDist = stripPrefix(district, DISTRICT_PREFIX_RE);
   const cleanDistLower = cleanDist.toLowerCase();
-  const cleanSub = subDistrict.trim();
+  const rawSub = subDistrict.trim();
+  const cleanSub = stripPrefix(rawSub, SUB_DISTRICT_PREFIX_RE);
   const cleanSubLower = cleanSub.toLowerCase();
+  if (!cleanProv || !cleanDist || (!cleanSub && !rawSub)) return null;
 
   const match = indexedDb.find(
     (item) =>
       (item.addr.province === cleanProv || item.provEn === cleanProvLower) &&
       (item.addr.district === cleanDist || item.distEn === cleanDistLower) &&
-      (item.addr.subDistrict === cleanSub || item.subEn === cleanSubLower),
+      (item.addr.subDistrict === cleanSub || item.addr.subDistrict === rawSub || item.subEn === cleanSubLower),
   );
   return match ? match.addr.zipcode : null;
 }
@@ -392,11 +433,17 @@ export function cascadeFromZipcode(zipcode: string): ThaiAddress[] {
  * @param subDistrict - The sub-district name in Thai or English (case-insensitive English match).
  */
 export function cascadeFromSubDistrict(subDistrict: string): ThaiAddress[] {
-  const query = subDistrict.trim();
-  if (!query) return [];
+  const rawQuery = subDistrict.trim();
+  if (!rawQuery) return [];
+  const query = stripPrefix(rawQuery, SUB_DISTRICT_PREFIX_RE);
   const queryLower = query.toLowerCase();
   return indexedDb
-    .filter((item) => item.addr.subDistrict === query || item.subEn === queryLower)
+    .filter(
+      (item) =>
+        item.addr.subDistrict === query ||
+        item.addr.subDistrict === rawQuery ||
+        item.subEn === queryLower,
+    )
     .map((item) => item.addr);
 }
 

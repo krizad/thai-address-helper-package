@@ -25,7 +25,7 @@ import { CodeBlock } from './components/CodeBlock';
 type PlaygroundTab = 'search' | 'cascade' | 'reverse';
 type SearchFnKey = 'all' | 'subDistrict' | 'district' | 'province' | 'zipcode';
 
-const SEARCH_PRESETS = ['10400', 'พญาไท', 'Bangkok', 'เชียงใหม่', 'หาดใหญ่', 'สามเสนใน'];
+const SEARCH_PRESETS = ['เขตพญาไท 10400', 'ต.สุเทพ เชียงใหม่', '10400', 'Bangkok', 'เชียงใหม่', 'หาดใหญ่'];
 const ZIP_PRESETS = ['10400', '10110', '50200', '83000', '90110'];
 const SUB_PRESETS = ['สามเสนใน', 'สีลม', 'ช้างเผือก', 'ป่าตอง'];
 
@@ -157,11 +157,12 @@ const COPY: Record<
   searchByZipcode,
 } from '@krizad/thai-address-helper';
 
-// ค้นหาทุกฟิลด์ (รองรับคำบางส่วนทั้งไทยและอังกฤษ)
-const results = searchAllFields('10400');
+// รองรับคำนำหน้า (ต., อ., จ., แขวง, เขต, จังหวัด) และการค้นหาหลายคำติดกัน
+const multi = searchAllFields('เขตพญาไท 10400');
+const prefixed = searchAllFields('ต.สุเทพ เชียงใหม่');
 const bkk = searchByProvince('Bangkok', 'province'); // [{ province: 'กรุงเทพมหานคร', ... }]
-const districts = searchByDistrict('พญาไท', 'district');
-const subs = searchBySubDistrict('ช้างเผือก', 'subDistrict');
+const districts = searchByDistrict('เขตพญาไท', 'district');
+const subs = searchBySubDistrict('ต.ช้างเผือก', 'subDistrict');
 const byZip = searchByZipcode('502'); // ค้นหาบางส่วนได้`,
       },
       {
@@ -293,11 +294,12 @@ const cnxOptions = formatToDropdownOptions(searchByZipcode('50200'), ' · ');
   searchByZipcode,
 } from '@krizad/thai-address-helper';
 
-// Partial match across Thai and English names
-const results = searchAllFields('10400');
+// Supports Thai admin prefixes (ต., อ., จ., แขวง, เขต, จังหวัด) and multi-token queries
+const multi = searchAllFields('เขตพญาไท 10400');
+const prefixed = searchAllFields('ต.สุเทพ เชียงใหม่');
 const bkk = searchByProvince('Bangkok', 'province'); // [{ province: 'กรุงเทพมหานคร', ... }]
-const districts = searchByDistrict('พญาไท', 'district');
-const subs = searchBySubDistrict('ช้างเผือก', 'subDistrict');
+const districts = searchByDistrict('เขตพญาไท', 'district');
+const subs = searchBySubDistrict('ต.ช้างเผือก', 'subDistrict');
 const byZip = searchByZipcode('502'); // supports partial zipcode`,
       },
       {

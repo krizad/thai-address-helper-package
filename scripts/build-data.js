@@ -39,15 +39,21 @@ for (const item of rawData) {
   }
 }
 
-// Convert Map to sorted array
-const sortedProvinces = Array.from(provinces.values()).sort((a, b) => a.province_id - b.province_id);
-const sortedDistricts = Array.from(districts.values()).sort((a, b) => a.district_id - b.district_id);
-const sortedSubDistricts = Array.from(subDistricts.values()).sort((a, b) => a.sub_district_id - b.sub_district_id);
+// Convert Map to sorted compact tuple arrays (omits repeated object keys)
+const sortedProvinces = Array.from(provinces.values())
+  .sort((a, b) => a.province_id - b.province_id)
+  .map((p) => [p.province_id, p.province_name_th, p.province_name_en]);
+const sortedDistricts = Array.from(districts.values())
+  .sort((a, b) => a.district_id - b.district_id)
+  .map((d) => [d.district_id, d.province_id, d.district_name_th, d.district_name_en]);
+const sortedSubDistricts = Array.from(subDistricts.values())
+  .sort((a, b) => a.sub_district_id - b.sub_district_id)
+  .map((s) => [s.sub_district_id, s.district_id, s.sub_district_name_th, s.sub_district_name_en, String(s.zipcode)]);
 
 // Write to files
-fs.writeFileSync(path.join(__dirname, '../data/provinces.json'), JSON.stringify(sortedProvinces, null, 0));
-fs.writeFileSync(path.join(__dirname, '../data/districts.json'), JSON.stringify(sortedDistricts, null, 0));
-fs.writeFileSync(path.join(__dirname, '../data/sub_districts.json'), JSON.stringify(sortedSubDistricts, null, 0));
+fs.writeFileSync(path.join(__dirname, '../data/provinces.json'), JSON.stringify(sortedProvinces));
+fs.writeFileSync(path.join(__dirname, '../data/districts.json'), JSON.stringify(sortedDistricts));
+fs.writeFileSync(path.join(__dirname, '../data/sub_districts.json'), JSON.stringify(sortedSubDistricts));
 
 console.log('Data separated successfully!');
 console.log('Provinces:', sortedProvinces.length);

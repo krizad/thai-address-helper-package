@@ -1,12 +1,37 @@
-export const CodeBlock = ({ code, language = 'typescript' }: { code: string, language?: string }) => {
+import { useState } from 'react';
+
+interface CodeBlockProps {
+  title?: string;
+  code: string;
+  lang?: 'th' | 'en';
+}
+
+export function CodeBlock({ title = 'TypeScript', code, lang = 'th' }: CodeBlockProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  };
+
+  const copyLabel = lang === 'en' ? (copied ? 'Copied' : 'Copy code') : copied ? 'คัดลอกแล้ว' : 'คัดลอกโค้ด';
+
   return (
-    <div style={{ position: 'relative' }}>
-      <div style={{ position: 'absolute', top: '0.5rem', right: '1rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'Fira Code', opacity: 0.7 }}>
-        {language}
+    <div className="code-block">
+      <div className="code-header">
+        <span className="code-title">{title}</span>
+        <button type="button" className="code-copy-btn" onClick={handleCopy}>
+          {copyLabel}
+        </button>
       </div>
-      <pre>
+      <pre className="code-pre">
         <code>{code}</code>
       </pre>
     </div>
   );
-};
+}

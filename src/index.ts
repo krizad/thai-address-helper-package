@@ -27,54 +27,100 @@ export interface DropdownOption {
   raw: ThaiAddress;
 }
 
-interface ProvinceRaw {
-  province_id: number;
-  province_name_th: string;
-  province_name_en: string;
+type ProvinceTuple = [provinceId: number, provinceNameTh: string, provinceNameEn: string];
+type DistrictTuple = [districtId: number, provinceId: number, districtNameTh: string, districtNameEn: string];
+type SubDistrictTuple = [subDistrictId: number, districtId: number, subDistrictNameTh: string, subDistrictNameEn: string, zipcode: string];
+
+interface IndexedAddress {
+  addr: ThaiAddress;
+  subEn: string;
+  distEn: string;
+  provEn: string;
 }
 
-interface DistrictRaw {
-  district_id: number;
-  province_id: number;
-  district_name_th: string;
-  district_name_en: string;
-}
+const provinceMap = new Map<number, ProvinceTuple>(
+  (provincesData as ProvinceTuple[]).map((p) => [p[0], p]),
+);
+const districtMap = new Map<number, DistrictTuple>(
+  (districtsData as DistrictTuple[]).map((d) => [d[0], d]),
+);
 
-interface SubDistrictRaw {
-  sub_district_id: number;
-  district_id: number;
-  sub_district_name_th: string;
-  sub_district_name_en: string;
-  zipcode: number | string;
-}
+const indexedDb: IndexedAddress[] = (subDistrictsData as SubDistrictTuple[]).map((sub) => {
+  const dist = districtMap.get(sub[1])!;
+  const prov = provinceMap.get(dist[1])!;
 
-const provinceMap = new Map((provincesData as ProvinceRaw[]).map(p => [p.province_id, p]));
-const districtMap = new Map((districtsData as DistrictRaw[]).map(d => [d.district_id, d]));
-
-const db: ThaiAddress[] = (subDistrictsData as SubDistrictRaw[]).map(sub => {
-  const dist = districtMap.get(sub.district_id)!;
-  const prov = provinceMap.get(dist.province_id)!;
+  const addr: ThaiAddress = {
+    subDistrict: sub[2],
+    district: dist[2],
+    province: prov[1],
+    zipcode: String(sub[4]),
+    subDistrictEng: sub[3],
+    districtEng: dist[3],
+    provinceEng: prov[2],
+    subDistrictId: sub[0],
+    districtId: dist[0],
+    provinceId: prov[0],
+  };
 
   return {
-    subDistrict: sub.sub_district_name_th,
-    district: dist.district_name_th,
-    province: prov.province_name_th,
-    zipcode: String(sub.zipcode),
-    subDistrictEng: sub.sub_district_name_en,
-    districtEng: dist.district_name_en,
-    provinceEng: prov.province_name_en,
-    subDistrictId: sub.sub_district_id,
-    districtId: dist.district_id,
-    provinceId: prov.province_id,
+    addr,
+    subEn: addr.subDistrictEng.toLowerCase(),
+    distEn: addr.districtEng.toLowerCase(),
+    provEn: addr.provinceEng.toLowerCase(),
   };
 });
+
+// Pre-computed caches and indexes for O(1) lookups without mutating source arrays
+const uniqueProvinces: string[] = [
+  ...new Set(indexedDb.map((item) => item.addr.province)),
+].sort((a, b) => a.localeCompare(b, 'th'));
+
+const uniqueZipcodes: string[] = [
+  ...new Set(indexedDb.map((item) => item.addr.zipcode)),
+].sort((a, b) => a.localeCompare(b));
+
+const zipcodeIndex = new Map<string, ThaiAddress[]>();
+const districtsByProvinceSets = new Map<string, Set<string>>();
+
+for (const item of indexedDb) {
+  const { addr, provEn } = item;
+
+  let zipList = zipcodeIndex.get(addr.zipcode);
+  if (!zipList) {
+    zipList = [];
+    zipcodeIndex.set(addr.zipcode, zipList);
+  }
+  zipList.push(addr);
+
+  let provThSet = districtsByProvinceSets.get(addr.province);
+  if (!provThSet) {
+    provThSet = new Set();
+    districtsByProvinceSets.set(addr.province, provThSet);
+  }
+  provThSet.add(addr.district);
+
+  let provEnSet = districtsByProvinceSets.get(provEn);
+  if (!provEnSet) {
+    provEnSet = new Set();
+    districtsByProvinceSets.set(provEn, provEnSet);
+  }
+  provEnSet.add(addr.district);
+}
+
+const districtsByProvinceIndex = new Map<string, string[]>();
+for (const [key, set] of districtsByProvinceSets) {
+  districtsByProvinceIndex.set(
+    key,
+    [...set].sort((a, b) => a.localeCompare(b, 'th')),
+  );
+}
 
 const clean = (keyword: string): string => keyword.trim().toLowerCase();
 
 function formatSearchResult(results: ThaiAddress[], level: SearchLevel): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   if (level === 'province') {
     const map = new Map<number, ProvinceOnly>();
-    results.forEach(r => {
+    results.forEach((r) => {
       if (!map.has(r.provinceId)) {
         map.set(r.provinceId, { province: r.province, provinceEng: r.provinceEng, provinceId: r.provinceId });
       }
@@ -84,11 +130,15 @@ function formatSearchResult(results: ThaiAddress[], level: SearchLevel): ThaiAdd
 
   if (level === 'district') {
     const map = new Map<number, DistrictOnly>();
-    results.forEach(r => {
+    results.forEach((r) => {
       if (!map.has(r.districtId)) {
         map.set(r.districtId, {
-          district: r.district, districtEng: r.districtEng, districtId: r.districtId,
-          province: r.province, provinceEng: r.provinceEng, provinceId: r.provinceId
+          district: r.district,
+          districtEng: r.districtEng,
+          districtId: r.districtId,
+          province: r.province,
+          provinceEng: r.provinceEng,
+          provinceId: r.provinceId,
         });
       }
     });
@@ -97,12 +147,18 @@ function formatSearchResult(results: ThaiAddress[], level: SearchLevel): ThaiAdd
 
   if (level === 'subDistrict') {
     const map = new Map<number, SubDistrictOnly>();
-    results.forEach(r => {
+    results.forEach((r) => {
       if (!map.has(r.subDistrictId)) {
         map.set(r.subDistrictId, {
-          subDistrict: r.subDistrict, subDistrictEng: r.subDistrictEng, subDistrictId: r.subDistrictId,
-          district: r.district, districtEng: r.districtEng, districtId: r.districtId,
-          province: r.province, provinceEng: r.provinceEng, provinceId: r.provinceId
+          subDistrict: r.subDistrict,
+          subDistrictEng: r.subDistrictEng,
+          subDistrictId: r.subDistrictId,
+          district: r.district,
+          districtEng: r.districtEng,
+          districtId: r.districtId,
+          province: r.province,
+          provinceEng: r.provinceEng,
+          provinceId: r.provinceId,
         });
       }
     });
@@ -130,10 +186,9 @@ export function searchBySubDistrict(keyword: string, level: 'subDistrict'): SubD
 export function searchBySubDistrict(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   const query = clean(keyword);
   if (!query) return [];
-  const results = db.filter(item =>
-    item.subDistrict.includes(query) ||
-    item.subDistrictEng.toLowerCase().includes(query)
-  );
+  const results = indexedDb
+    .filter((item) => item.addr.subDistrict.includes(query) || item.subEn.includes(query))
+    .map((item) => item.addr);
   return formatSearchResult(results, level);
 }
 
@@ -149,10 +204,9 @@ export function searchByDistrict(keyword: string, level: 'subDistrict'): SubDist
 export function searchByDistrict(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   const query = clean(keyword);
   if (!query) return [];
-  const results = db.filter(item =>
-    item.district.includes(query) ||
-    item.districtEng.toLowerCase().includes(query)
-  );
+  const results = indexedDb
+    .filter((item) => item.addr.district.includes(query) || item.distEn.includes(query))
+    .map((item) => item.addr);
   return formatSearchResult(results, level);
 }
 
@@ -168,10 +222,9 @@ export function searchByProvince(keyword: string, level: 'subDistrict'): SubDist
 export function searchByProvince(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   const query = clean(keyword);
   if (!query) return [];
-  const results = db.filter(item =>
-    item.province.includes(query) ||
-    item.provinceEng.toLowerCase().includes(query)
-  );
+  const results = indexedDb
+    .filter((item) => item.addr.province.includes(query) || item.provEn.includes(query))
+    .map((item) => item.addr);
   return formatSearchResult(results, level);
 }
 
@@ -187,7 +240,9 @@ export function searchByZipcode(keyword: string, level: 'subDistrict'): SubDistr
 export function searchByZipcode(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   const query = clean(keyword);
   if (!query) return [];
-  const results = db.filter(item => item.zipcode.includes(query));
+  const results = indexedDb
+    .filter((item) => item.addr.zipcode.includes(query))
+    .map((item) => item.addr);
   return formatSearchResult(results, level);
 }
 
@@ -203,15 +258,18 @@ export function searchAllFields(keyword: string, level: 'subDistrict'): SubDistr
 export function searchAllFields(keyword: string, level: SearchLevel = 'all'): ThaiAddress[] | ProvinceOnly[] | DistrictOnly[] | SubDistrictOnly[] {
   const query = clean(keyword);
   if (!query) return [];
-  const results = db.filter(item =>
-    item.subDistrict.includes(query) ||
-    item.subDistrictEng.toLowerCase().includes(query) ||
-    item.district.includes(query) ||
-    item.districtEng.toLowerCase().includes(query) ||
-    item.province.includes(query) ||
-    item.provinceEng.toLowerCase().includes(query) ||
-    item.zipcode.includes(query)
-  );
+  const results = indexedDb
+    .filter(
+      (item) =>
+        item.addr.subDistrict.includes(query) ||
+        item.subEn.includes(query) ||
+        item.addr.district.includes(query) ||
+        item.distEn.includes(query) ||
+        item.addr.province.includes(query) ||
+        item.provEn.includes(query) ||
+        item.addr.zipcode.includes(query),
+    )
+    .map((item) => item.addr);
   return formatSearchResult(results, level);
 }
 
@@ -228,7 +286,7 @@ export function searchAllFields(keyword: string, level: SearchLevel = 'all'): Th
  */
 export function getDropdownList(
   level: 'province' | 'district' | 'subDistrict',
-  parentLocation?: { province?: string; district?: string }
+  parentLocation?: { province?: string; district?: string },
 ): string[] {
   if (level === 'province') {
     return getUniqueProvinces();
@@ -242,7 +300,7 @@ export function getDropdownList(
   if (level === 'subDistrict') {
     if (!parentLocation?.province || !parentLocation?.district) return [];
     const subs = getSubDistrictsByDistrict(parentLocation.province, parentLocation.district);
-    const subNames = subs.map(item => item.subDistrict);
+    const subNames = subs.map((item) => item.subDistrict);
     return [...new Set(subNames)].sort((a, b) => a.localeCompare(b, 'th'));
   }
 
@@ -253,8 +311,7 @@ export function getDropdownList(
  * Get all unique province names sorted in Thai alphabetical order.
  */
 export function getUniqueProvinces(): string[] {
-  const provinces = db.map(item => item.province);
-  return [...new Set(provinces)].sort((a, b) => a.localeCompare(b, 'th'));
+  return [...uniqueProvinces];
 }
 
 /**
@@ -263,10 +320,10 @@ export function getUniqueProvinces(): string[] {
  */
 export function getDistrictsByProvince(province: string): string[] {
   const cleanProv = province.trim();
-  const districts = db
-    .filter(item => item.province === cleanProv || item.provinceEng.toLowerCase() === cleanProv.toLowerCase())
-    .map(item => item.district);
-  return [...new Set(districts)].sort((a, b) => a.localeCompare(b, 'th'));
+  const cached =
+    districtsByProvinceIndex.get(cleanProv) ??
+    districtsByProvinceIndex.get(cleanProv.toLowerCase());
+  return cached ? [...cached] : [];
 }
 
 /**
@@ -276,11 +333,16 @@ export function getDistrictsByProvince(province: string): string[] {
  */
 export function getSubDistrictsByDistrict(province: string, district: string): ThaiAddress[] {
   const cleanProv = province.trim();
+  const cleanProvLower = cleanProv.toLowerCase();
   const cleanDist = district.trim();
-  return db.filter(item =>
-    (item.province === cleanProv || item.provinceEng.toLowerCase() === cleanProv.toLowerCase()) &&
-    (item.district === cleanDist || item.districtEng.toLowerCase() === cleanDist.toLowerCase())
-  );
+  const cleanDistLower = cleanDist.toLowerCase();
+  return indexedDb
+    .filter(
+      (item) =>
+        (item.addr.province === cleanProv || item.provEn === cleanProvLower) &&
+        (item.addr.district === cleanDist || item.distEn === cleanDistLower),
+    )
+    .map((item) => item.addr);
 }
 
 /**
@@ -291,20 +353,27 @@ export function getSubDistrictsByDistrict(province: string, district: string): T
  * @returns The matching zipcode, or null if no match is found.
  */
 export function getZipcodeByHierarchy(province: string, district: string, subDistrict: string): string | null {
-  const match = db.find(
-    item => (item.province === province.trim() || item.provinceEng.toLowerCase() === province.trim().toLowerCase()) &&
-            (item.district === district.trim() || item.districtEng.toLowerCase() === district.trim().toLowerCase()) &&
-            (item.subDistrict === subDistrict.trim() || item.subDistrictEng.toLowerCase() === subDistrict.trim().toLowerCase())
+  const cleanProv = province.trim();
+  const cleanProvLower = cleanProv.toLowerCase();
+  const cleanDist = district.trim();
+  const cleanDistLower = cleanDist.toLowerCase();
+  const cleanSub = subDistrict.trim();
+  const cleanSubLower = cleanSub.toLowerCase();
+
+  const match = indexedDb.find(
+    (item) =>
+      (item.addr.province === cleanProv || item.provEn === cleanProvLower) &&
+      (item.addr.district === cleanDist || item.distEn === cleanDistLower) &&
+      (item.addr.subDistrict === cleanSub || item.subEn === cleanSubLower),
   );
-  return match ? match.zipcode : null;
+  return match ? match.addr.zipcode : null;
 }
 
 /**
  * Get all unique zipcodes sorted in ascending order.
  */
 export function getUniqueZipcodes(): string[] {
-  const zipcodes = db.map(item => item.zipcode);
-  return [...new Set(zipcodes)].sort((a, b) => a.localeCompare(b));
+  return [...uniqueZipcodes];
 }
 
 /**
@@ -314,7 +383,8 @@ export function getUniqueZipcodes(): string[] {
 export function cascadeFromZipcode(zipcode: string): ThaiAddress[] {
   const query = zipcode.trim();
   if (!query) return [];
-  return db.filter(item => item.zipcode === query);
+  const cached = zipcodeIndex.get(query);
+  return cached ? [...cached] : [];
 }
 
 /**
@@ -324,7 +394,10 @@ export function cascadeFromZipcode(zipcode: string): ThaiAddress[] {
 export function cascadeFromSubDistrict(subDistrict: string): ThaiAddress[] {
   const query = subDistrict.trim();
   if (!query) return [];
-  return db.filter(item => item.subDistrict === query || item.subDistrictEng.toLowerCase() === query.toLowerCase());
+  const queryLower = query.toLowerCase();
+  return indexedDb
+    .filter((item) => item.addr.subDistrict === query || item.subEn === queryLower)
+    .map((item) => item.addr);
 }
 
 /**
@@ -335,13 +408,21 @@ export function cascadeFromSubDistrict(subDistrict: string): ThaiAddress[] {
 
 /**
  * Convert an array of ThaiAddress entries into dropdown options with formatted labels and pipe-delimited values.
+ * Uses แขวง/เขต prefixes for Bangkok (กรุงเทพมหานคร) and ต./อ./จ. for other provinces.
  * @param addresses - The array of ThaiAddress entries to format.
  * @param separator - The separator string between address parts in the label. Defaults to a single space.
  */
-export function formatToDropdownOptions(addresses: ThaiAddress[], separator: string = " "): DropdownOption[] {
-  return addresses.map((item) => ({
-    label: `ต.${item.subDistrict}${separator}อ.${item.district}${separator}จ.${item.province}${separator}${item.zipcode}`,
-    value: `${item.subDistrict}|${item.district}|${item.province}|${item.zipcode}`,
-    raw: item
-  }));
+export function formatToDropdownOptions(addresses: ThaiAddress[], separator: string = ' '): DropdownOption[] {
+  return addresses.map((item) => {
+    const isBangkok = item.province === 'กรุงเทพมหานคร';
+    const label = isBangkok
+      ? `แขวง${item.subDistrict}${separator}เขต${item.district}${separator}${item.province}${separator}${item.zipcode}`
+      : `ต.${item.subDistrict}${separator}อ.${item.district}${separator}จ.${item.province}${separator}${item.zipcode}`;
+
+    return {
+      label,
+      value: `${item.subDistrict}|${item.district}|${item.province}|${item.zipcode}`,
+      raw: item,
+    };
+  });
 }

@@ -206,6 +206,13 @@ describe('getUniqueProvinces', () => {
     const sorted = [...provinces].sort((a, b) => a.localeCompare(b, 'th'));
     expect(provinces).toEqual(sorted);
   });
+
+  it('should return a defensive copy that does not mutate cache', () => {
+    const first = getUniqueProvinces();
+    const originalLength = first.length;
+    first.push('FAKE');
+    expect(getUniqueProvinces().length).toBe(originalLength);
+  });
 });
 
 describe('getDistrictsByProvince', () => {
@@ -260,6 +267,13 @@ describe('getUniqueZipcodes', () => {
     expect(zips.length).toBeGreaterThan(0);
     const sorted = [...zips].sort((a, b) => a.localeCompare(b));
     expect(zips).toEqual(sorted);
+  });
+
+  it('should return a defensive copy that does not mutate cache', () => {
+    const first = getUniqueZipcodes();
+    const originalLength = first.length;
+    first.pop();
+    expect(getUniqueZipcodes().length).toBe(originalLength);
   });
 });
 
@@ -322,5 +336,21 @@ describe('formatToDropdownOptions', () => {
     const addresses = searchByZipcode('10400');
     const options = formatToDropdownOptions(addresses);
     expect(options[0].value).toContain('|');
+  });
+
+  it('should use แขวง/เขต prefixes without จ. for Bangkok addresses', () => {
+    const bkk = searchBySubDistrict('สามเสนใน').filter((a) => a.province === 'กรุงเทพมหานคร');
+    const options = formatToDropdownOptions(bkk);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options[0].label).toBe('แขวงสามเสนใน เขตพญาไท กรุงเทพมหานคร 10400');
+  });
+
+  it('should use ต./อ./จ. prefixes for non-Bangkok provinces', () => {
+    const cnx = searchByZipcode('50200').filter((a) => a.province === 'เชียงใหม่');
+    const options = formatToDropdownOptions(cnx);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options[0].label.startsWith('ต.')).toBe(true);
+    expect(options[0].label).toContain(' อ.');
+    expect(options[0].label).toContain(' จ.เชียงใหม่');
   });
 });

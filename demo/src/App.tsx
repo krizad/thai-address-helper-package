@@ -21,6 +21,7 @@ import {
 } from '@krizad/thai-address-helper';
 import { DemoLayout, useDemoLang, type DemoLang } from './components/DemoLayout';
 import { CodeBlock } from './components/CodeBlock';
+import { IconCode, IconCompass, IconLayers, IconSearch, IconTerminal } from './components/Icons';
 
 type PlaygroundTab = 'search' | 'cascade' | 'reverse';
 type SearchFnKey = 'all' | 'subDistrict' | 'district' | 'province' | 'zipcode';
@@ -436,6 +437,15 @@ function App() {
 
   const displayedSearch = searchResults.slice(0, 30);
 
+  const useCasesWithIcons = c.useCases.map((item, idx) => ({
+    ...item,
+    icon: [
+      <IconSearch key="search" size={18} />,
+      <IconLayers key="layers" size={18} />,
+      <IconCompass key="compass" size={18} />,
+    ][idx],
+  }));
+
   return (
     <DemoLayout
       activePackage="thai-address"
@@ -443,13 +453,18 @@ function App() {
       title={c.title}
       subtitle={c.subtitle(zipCount)}
       githubUrl="https://github.com/KriZad/thai-address-helper-package"
-      useCases={c.useCases}
+      useCases={useCasesWithIcons}
       lang={lang}
       onLangChange={setLang}
     >
       <section className="section" id="playground">
         <div className="section-header">
-          <h2 className="section-title">{c.playgroundTitle}</h2>
+          <h2 className="section-title section-title-row">
+            <span className="section-title-icon">
+              <IconTerminal size={17} />
+            </span>
+            {c.playgroundTitle}
+          </h2>
           <p className="section-desc">{c.playgroundDesc}</p>
         </div>
 
@@ -462,6 +477,7 @@ function App() {
               className={`tab-btn ${activeTab === 'search' ? 'active' : ''}`}
               onClick={() => setActiveTab('search')}
             >
+              <IconSearch size={14} />
               {c.tabSearch}
             </button>
             <button
@@ -471,6 +487,7 @@ function App() {
               className={`tab-btn ${activeTab === 'cascade' ? 'active' : ''}`}
               onClick={() => setActiveTab('cascade')}
             >
+              <IconLayers size={14} />
               {c.tabCascade}
             </button>
             <button
@@ -480,6 +497,7 @@ function App() {
               className={`tab-btn ${activeTab === 'reverse' ? 'active' : ''}`}
               onClick={() => setActiveTab('reverse')}
             >
+              <IconCompass size={14} />
               {c.tabReverse}
             </button>
           </div>
@@ -811,7 +829,12 @@ function App() {
 
       <section className="section" id="examples">
         <div className="section-header">
-          <h2 className="section-title">{c.examplesTitle}</h2>
+          <h2 className="section-title section-title-row">
+            <span className="section-title-icon">
+              <IconCode size={17} />
+            </span>
+            {c.examplesTitle}
+          </h2>
           <p className="section-desc">{c.examplesDesc}</p>
         </div>
 
